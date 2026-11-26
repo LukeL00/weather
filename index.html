@@ -94,6 +94,7 @@ h2{font:700 17px "Red Hat Display",sans-serif;margin:22px 0 10px;color:var(--mut
 .nav button svg{width:24px;height:24px}
 .nav button[aria-pressed=true]{color:var(--acc);background:var(--panel)}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:var(--ink);color:#0b1433;padding:8px 8px 8px 16px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.4);z-index:6;white-space:nowrap}
+.toast[hidden]{display:none}
 .toast button{height:36px;background:#0b1433;color:var(--acc)}
 @media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.day{grid-template-columns:3.2em 28px 2.8em 2.2em minmax(0,1fr) 2.2em;gap:8px}}
 @media(prefers-reduced-motion:no-preference){.fade{animation:in .35s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
