@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Weather</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="theme-color" content="#0b1433">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Weather">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;800&family=Red+Hat+Text:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, glanceable, a forecaster's chart rather than a toy
+   IDEA: the synoptic weather chart — temperature as a colour scale
+   PICTURE: big current reading over a 24h temperature ribbon
+   COLOUR and TYPE: navy ground, blue→teal→yellow→red scale; Red Hat Display 800 + Red Hat Text
+   LAYOUT: search, hero reading, hourly ribbon, 7-day rows with range bars */
+:root{--bg:#0b1433;--panel:#121d45;--line:#24306a;--ink:#eef1ff;--mute:#9aa4d6;--acc:#f7e463}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(4vw,16px,env(safe-area-inset-right)) max(40px,env(safe-area-inset-bottom)) max(4vw,16px,env(safe-area-inset-left))}
+h1,h2,.big{font-family:"Red Hat Display",system-ui,sans-serif}
+form{display:flex;gap:8px;margin:8px 0 4px}
+input{flex:1;font:16px inherit;font-family:inherit;padding:0 14px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+button{font:500 15px "Red Hat Text",sans-serif;height:46px;padding:0 16px;border-radius:12px;border:0;background:var(--acc);color:#0b1433;cursor:pointer}
+button.ghost{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.results{display:grid;gap:6px;margin:6px 0}
+.results button{text-align:left;background:var(--panel);color:var(--ink);border:1px solid var(--line);height:auto;padding:10px 14px}
+.results small{color:var(--mute)}
+.hero{display:grid;grid-template-columns:auto 1fr;gap:4px 20px;align-items:end;margin:22px 0 10px}
+.place{grid-column:1/-1;font:800 clamp(26px,6vw,40px)/1.05 "Red Hat Display",sans-serif;margin:0;text-wrap:balance}
+.big{font-weight:800;font-size:clamp(72px,20vw,120px);line-height:.9;letter-spacing:-.03em}
+.desc{font-size:20px;font-weight:500}
+.meta{color:var(--mute);font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0 24px}
+.stat{background:var(--panel);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font:800 20px "Red Hat Display",sans-serif;white-space:nowrap}
+.stat span{color:var(--mute);font-size:13px}
+h2{font-size:20px;margin:24px 0 10px}
+.hours{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+.hr{flex:none;width:62px;scroll-snap-align:start;text-align:center;border-radius:12px;padding:10px 4px;color:#0b1433}
+.hr .t{font-size:13px;opacity:.8}.hr .ic{font-size:22px;line-height:1.4}.hr .v{font:800 18px "Red Hat Display",sans-serif}
+.hr .p{font-size:13px;opacity:.85;min-height:1.2em}
+.day{display:grid;grid-template-columns:4.5em 2em 2.6em minmax(0,1fr) 2.6em 3.4em;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.day .n{font-weight:500}.day .lo{color:var(--mute);text-align:right}.day .hi{text-align:left;font-weight:500}
+.day .rain{color:#7fd3ff;font-size:13px;text-align:right;white-space:nowrap}
+.track{height:8px;border-radius:4px;background:var(--line);position:relative}
+.fill{position:absolute;top:0;bottom:0;border-radius:4px}
+.ic svg{width:26px;height:26px;vertical-align:middle}
+.msg{color:var(--mute);padding:24px 0}
+.legend{height:8px;border-radius:4px;margin:28px 0 4px;background:linear-gradient(90deg,#3b4fd8,#4fc1c6,#f7e463,#e8452c)}
+.lg{display:flex;justify-content:space-between;color:var(--mute);font-size:13px}
+.foot{color:var(--mute);font-size:13px;margin-top:18px}
+.foot a{color:var(--mute)}
+.unit{display:flex;gap:6px;justify-content:flex-end}
+.unit button{height:36px;padding:0 12px}
+.unit button[aria-pressed=true]{background:var(--acc);color:#0b1433}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.day{grid-template-columns:3.6em 1.8em 2.4em minmax(0,1fr) 2.4em 3em;gap:8px}}
+@media(prefers-reduced-motion:no-preference){.hero,.hours,.days{animation:in .4s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="unit"><button id="uC" class="ghost" aria-pressed="true">°C</button><button id="uF" class="ghost" aria-pressed="false">°F</button></div>
+  <form id="f" role="search">
+    <input id="q" type="search" placeholder="Search a city" autocomplete="off" aria-label="City">
+    <button type="submit">Search</button>
+    <button type="button" id="loc" class="ghost" aria-label="Use my location">📍</button>
+  </form>
+  <div id="res" class="results"></div>
+  <div id="out"><p class="msg">Loading…</p></div>
+  <div class="legend"></div><div class="lg"><span>-10°</span><span>5°</span><span>20°</span><span>35°</span></div>
+  <p class="foot">Data from <a href="https://open-meteo.com/">Open-Meteo</a>. Updates every time you open or search.</p>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let unit=store.get('unit')||'C', place=store.get('place')||{name:'London',admin:'England',country:'United Kingdom',lat:51.5072,lon:-0.1276}, data=null;
+
+const W={0:['Clear','☀️','🌙'],1:['Mostly clear','🌤️','🌙'],2:['Partly cloudy','⛅','☁️'],3:['Overcast','☁️','☁️'],45:['Fog','🌫️','🌫️'],48:['Freezing fog','🌫️','🌫️'],
+51:['Light drizzle','🌦️','🌧️'],53:['Drizzle','🌦️','🌧️'],55:['Heavy drizzle','🌧️','🌧️'],56:['Freezing drizzle','🌧️','🌧️'],57:['Freezing drizzle','🌧️','🌧️'],
+61:['Light rain','🌦️','🌧️'],63:['Rain','🌧️','🌧️'],65:['Heavy rain','🌧️','🌧️'],66:['Freezing rain','🌧️','🌧️'],67:['Freezing rain','🌧️','🌧️'],
+71:['Light snow','🌨️','🌨️'],73:['Snow','🌨️','🌨️'],75:['Heavy snow','❄️','❄️'],77:['Snow grains','🌨️','🌨️'],80:['Showers','🌦️','🌧️'],81:['Showers','🌧️','🌧️'],82:['Violent showers','⛈️','⛈️'],
+85:['Snow showers','🌨️','🌨️'],86:['Snow showers','❄️','❄️'],95:['Thunderstorm','⛈️','⛈️'],96:['Thunder & hail','⛈️','⛈️'],99:['Thunder & hail','⛈️','⛈️']};
+const wx=(c,day=1)=>{const w=W[c]||['—','·','·'];return {t:w[0],i:day?w[1]:w[2]}};
+
+const stops=[[-10,[59,79,216]],[5,[79,193,198]],[20,[247,228,99]],[35,[232,69,44]]];
+function col(tc){if(tc<=stops[0][0])return `rgb(${stops[0][1]})`;for(let i=1;i<stops.length;i++){const[a,ca]=stops[i-1],[b,cb]=stops[i];if(tc<=b){const k=(tc-a)/(b-a);return `rgb(${ca.map((v,j)=>Math.round(v+(cb[j]-v)*k))})`}}return `rgb(${stops[3][1]})`}
+const T=c=>Math.round(unit==='F'?c*9/5+32:c);
+const dirs=['N','NE','E','SE','S','SW','W','NW'];
+const comp=d=>dirs[Math.round(d/45)%8];
+
+async function load(){
+  $('out').innerHTML='<p class="msg">Loading…</p>';
+  const u=`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}`+
+   `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,is_day,precipitation`+
+   `&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max`+
+   `&timezone=auto&forecast_days=7&wind_speed_unit=mph`;
+  try{const r=await fetch(u);if(!r.ok)throw new Error(r.status);data=await r.json();render()}
+  catch(e){$('out').innerHTML='<p class="msg">Couldn\'t reach the weather service. Check your connection and try again.</p>'}
+}
+
+function render(){
+  const c=data.current,h=data.hourly,d=data.daily,w=wx(c.weather_code,c.is_day);
+  const nowIdx=Math.max(0,h.time.findIndex(t=>t>=c.time.slice(0,13)+':00'));
+  const hrs=h.time.slice(nowIdx,nowIdx+24).map((t,k)=>{const i=nowIdx+k,ww=wx(h.weather_code[i],h.is_day[i]),p=h.precipitation_probability[i];
+    return `<div class="hr" style="background:${col(h.temperature_2m[i])}"><div class="t">${k?esc(t.slice(11,16)):'Now'}</div><div class="ic" title="${esc(ww.t)}">${ww.i}</div><div class="v">${T(h.temperature_2m[i])}°</div><div class="p">${p>=10?esc(p)+'%':''}</div></div>`}).join('');
+  const lo=Math.min(...d.temperature_2m_min),hi=Math.max(...d.temperature_2m_max),span=Math.max(1,hi-lo);
+  const days=d.time.map((t,i)=>{const dt=new Date(t+'T12:00'),n=i?dt.toLocaleDateString('en-GB',{weekday:'short'}):'Today',ww=wx(d.weather_code[i]);
+    const a=d.temperature_2m_min[i],b=d.temperature_2m_max[i],l=(a-lo)/span*100,wd=Math.max(4,(b-a)/span*100);
+    return `<div class="day"><span class="n">${esc(n)}</span><span class="ic" title="${esc(ww.t)}">${ww.i}</span><span class="lo">${T(a)}°</span><div class="track"><div class="fill" style="left:${l}%;width:${wd}%;background:linear-gradient(90deg,${col(a)},${col(b)})"></div></div><span class="hi">${T(b)}°</span><span class="rain">${d.precipitation_probability_max[i]>=10?'💧'+esc(d.precipitation_probability_max[i])+'%':''}</span></div>`}).join('');
+  const sub=[place.admin,place.country].filter(Boolean).join(', ');
+  $('out').innerHTML=`
+  <section class="hero">
+    <h1 class="place">${esc(place.name)}</h1>
+    <div class="big" style="color:${col(c.temperature_2m)}">${T(c.temperature_2m)}°</div>
+    <div><div class="desc">${w.i} ${esc(w.t)}</div><div class="meta">H ${T(d.temperature_2m_max[0])}° · L ${T(d.temperature_2m_min[0])}°</div><div class="meta">${esc(sub)}</div></div>
+  </section>
+  <div class="stats">
+    <div class="stat"><b>${T(c.apparent_temperature)}°</b><span>Feels like</span></div>
+    <div class="stat"><b>${Math.round(c.wind_speed_10m)} mph ${comp(c.wind_direction_10m)}</b><span>Wind</span></div>
+    <div class="stat"><b>${esc(c.relative_humidity_2m)}%</b><span>Humidity</span></div>
+    <div class="stat"><b>${esc(d.sunrise[0].slice(11))}–${esc(d.sunset[0].slice(11))}</b><span>Sunrise–sunset · UV ${Math.round(d.uv_index_max[0])}</span></div>
+  </div>
+  <h2>Next 24 hours</h2><div class="hours">${hrs}</div>
+  <h2>7 days</h2><div class="days">${days}</div>`;
+}
+
+async function search(q){
+  $('res').innerHTML='';
+  if(!q.trim())return;
+  try{
+    const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=en`);
+    const j=await r.json(),list=j.results||[];
+    if(!list.length){$('res').innerHTML='<p class="msg" style="padding:6px 0">No places found.</p>';return}
+    $('res').innerHTML=list.map((p,i)=>`<button type="button" data-i="${i}">${esc(p.name)} <small>${esc([p.admin1,p.country].filter(Boolean).join(', '))}</small></button>`).join('');
+    $('res').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=list[+b.dataset.i];
+      place={name:p.name,admin:p.admin1||'',country:p.country||'',lat:p.latitude,lon:p.longitude};store.set('place',place);$('res').innerHTML='';$('q').value='';load()};
+  }catch(e){$('res').innerHTML='<p class="msg" style="padding:6px 0">Search failed. Try again.</p>'}
+}
+
+$('f').addEventListener('submit',e=>{e.preventDefault();search($('q').value)});
+$('loc').addEventListener('click',()=>{
+  if(!navigator.geolocation){$('res').innerHTML='<p class="msg" style="padding:6px 0">Location isn\'t available here.</p>';return}
+  navigator.geolocation.getCurrentPosition(p=>{place={name:'My location',admin:'',country:'',lat:+p.coords.latitude.toFixed(3),lon:+p.coords.longitude.toFixed(3)};store.set('place',place);load()},
+    ()=>{$('res').innerHTML='<p class="msg" style="padding:6px 0">Couldn\'t get your location. Search for a city instead.</p>'});
+});
+function setUnit(u){unit=u;store.set('unit',u);$('uC').setAttribute('aria-pressed',u==='C');$('uF').setAttribute('aria-pressed',u==='F');if(data)render()}
+$('uC').onclick=()=>setUnit('C');$('uF').onclick=()=>setUnit('F');
+setUnit(unit);load();
+}
+</script>
+</body>
+</html>
