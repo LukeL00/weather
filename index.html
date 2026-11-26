@@ -58,6 +58,17 @@ h2{font-size:20px;margin:24px 0 10px}
 .lg{display:flex;justify-content:space-between;color:var(--mute);font-size:13px}
 .foot{color:var(--mute);font-size:13px;margin-top:18px}
 .foot a{color:var(--mute)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.tabs{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px}
+.tabs button{height:38px;background:transparent;color:var(--mute);padding:0 14px;border-radius:9px}
+.tabs button[aria-pressed=true]{background:var(--acc);color:#0b1433}
+.ph{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sm{height:36px;padding:0 12px;font-size:14px}
+.card{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 14px;align-items:center;width:100%;height:auto;text-align:left;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:14px;padding:14px 12px 14px 16px;margin-bottom:10px;cursor:pointer}
+.card .nm{font:800 20px "Red Hat Display",sans-serif}
+.card .sub{color:var(--mute);font-size:14px}
+.card .tp{font:800 38px/1 "Red Hat Display",sans-serif;text-align:right}
+.card .x{background:transparent;color:var(--mute);border:0;width:44px;height:44px;padding:0;font-size:20px}
 .unit{display:flex;gap:6px;justify-content:flex-end}
 .unit button{height:36px;padding:0 12px}
 .unit button[aria-pressed=true]{background:var(--acc);color:#0b1433}
@@ -67,7 +78,12 @@ h2{font-size:20px;margin:24px 0 10px}
 </head>
 <body>
 <div class="wrap">
-  <div class="unit"><button id="uC" class="ghost" aria-pressed="true">°C</button><button id="uF" class="ghost" aria-pressed="false">°F</button></div>
+  <div class="top">
+    <nav class="tabs" aria-label="Views"><button id="tF" aria-pressed="true">Forecast</button><button id="tS" aria-pressed="false">Saved places</button></nav>
+    <div class="unit"><button id="uC" class="ghost" aria-pressed="true">°C</button><button id="uF" class="ghost" aria-pressed="false">°F</button></div>
+  </div>
+  <div id="vS" hidden><h2>Saved places</h2><div id="saved"></div><p class="meta" style="margin-top:12px">Tap a place for its full forecast. To add more, search a city and tap ☆ Save.</p></div>
+  <div id="vF">
   <form id="f" role="search">
     <input id="q" type="search" placeholder="Search a city" autocomplete="off" aria-label="City">
     <button type="submit">Search</button>
@@ -75,6 +91,7 @@ h2{font-size:20px;margin:24px 0 10px}
   </form>
   <div id="res" class="results"></div>
   <div id="out"><p class="msg">Loading…</p></div>
+  </div>
   <div class="legend"></div><div class="lg"><span>-10°</span><span>5°</span><span>20°</span><span>35°</span></div>
   <p class="foot">Data from <a href="https://open-meteo.com/">Open-Meteo</a>. Follows your location when you tap 📍; search a city to stay on it.</p>
 </div>
@@ -120,7 +137,7 @@ function render(){
   const sub=[place.admin,place.country].filter(Boolean).join(', ');
   $('out').innerHTML=`
   <section class="hero">
-    <h1 class="place">${esc(place.name)}</h1>
+    <div class="ph"><h1 class="place">${esc(place.name)}</h1>${place.gps?'':`<button id="sv" class="ghost sm" type="button">${isSaved(place)?'★ Saved':'☆ Save'}</button>`}</div>
     <div class="big" style="color:${col(c.temperature_2m)}">${T(c.temperature_2m)}°</div>
     <div><div class="desc">${w.i} ${esc(w.t)}</div><div class="meta">H ${T(d.temperature_2m_max[0])}° · L ${T(d.temperature_2m_min[0])}°</div><div class="meta">${esc(sub)}</div></div>
   </section>
@@ -132,7 +149,45 @@ function render(){
   </div>
   <h2>Next 24 hours</h2><div class="hours">${hrs}</div>
   <h2>7 days</h2><div class="days">${days}</div>`;
+  const sv=$('sv');if(sv)sv.onclick=()=>{toggleSave(place);render()};
 }
+
+let saved=store.get('saved')||[
+  {name:'Fressingfield',admin:'England',country:'United Kingdom',lat:52.348,lon:1.318},
+  {name:'Gonfaron',admin:"Provence-Alpes-Côte d'Azur",country:'France',lat:43.320,lon:6.290},
+  {name:'Southwold',admin:'England',country:'United Kingdom',lat:52.327,lon:1.680}];
+const key=p=>p.lat.toFixed(2)+','+p.lon.toFixed(2);
+const isSaved=p=>saved.some(s=>key(s)===key(p));
+function toggleSave(p){saved=isSaved(p)?saved.filter(s=>key(s)!==key(p)):[...saved,{name:p.name,admin:p.admin,country:p.country,lat:p.lat,lon:p.lon}];store.set('saved',saved)}
+let savedData=null;
+async function loadSaved(){
+  const box=$('saved');
+  if(!saved.length){box.innerHTML='<p class="msg">No saved places yet.</p>';return}
+  if(!savedData)box.innerHTML='<p class="msg">Loading…</p>';
+  try{
+    const u=`https://api.open-meteo.com/v1/forecast?latitude=${saved.map(s=>s.lat).join(',')}&longitude=${saved.map(s=>s.lon).join(',')}`+
+      `&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1`;
+    const r=await fetch(u);if(!r.ok)throw 0;const j=await r.json();savedData=Array.isArray(j)?j:[j];renderSaved();
+  }catch(e){box.innerHTML='<p class="msg">Couldn\'t load saved places. Try again in a moment.</p>'}
+}
+function renderSaved(){
+  $('saved').innerHTML=saved.map((s,i)=>{const d=savedData&&savedData[i];if(!d)return '';const c=d.current,w=wx(c.weather_code,c.is_day),rain=d.daily.precipitation_probability_max[0];
+    return `<div class="card" role="button" tabindex="0" data-i="${i}" style="border-left-color:${col(c.temperature_2m)}">
+      <div><div class="nm">${esc(s.name)}</div><div class="sub">${w.i} ${esc(w.t)} · H ${T(d.daily.temperature_2m_max[0])}° L ${T(d.daily.temperature_2m_min[0])}°${rain>=10?' · 💧'+esc(rain)+'%':''}</div><div class="sub">${esc(s.country)}</div></div>
+      <div class="tp" style="color:${col(c.temperature_2m)}">${T(c.temperature_2m)}°</div>
+      <button class="x" type="button" data-x="${i}" aria-label="Remove ${esc(s.name)}">×</button></div>`}).join('');
+}
+$('saved').addEventListener('click',e=>{
+  const x=e.target.closest('[data-x]');
+  if(x){saved.splice(+x.dataset.x,1);store.set('saved',saved);savedData&&savedData.splice(+x.dataset.x,1);renderSaved();if(!saved.length)loadSaved();return}
+  const c=e.target.closest('.card');if(!c)return;
+  place={...saved[+c.dataset.i]};store.set('place',place);store.set('follow',false);showTab('F');load();
+});
+$('saved').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('card'))e.target.click()});
+function showTab(t){$('vF').hidden=t!=='F';$('vS').hidden=t!=='S';$('tF').setAttribute('aria-pressed',t==='F');$('tS').setAttribute('aria-pressed',t==='S');
+  try{history.replaceState(null,'',t==='S'?'#saved':location.pathname)}catch(e){}
+  if(t==='S'){savedData=null;loadSaved()}}
+$('tF').onclick=()=>showTab('F');$('tS').onclick=()=>showTab('S');
 
 async function search(q){
   $('res').innerHTML='';
@@ -162,7 +217,7 @@ function locate(manual){
   {enableHighAccuracy:false,timeout:10000,maximumAge:600000});
 }
 $('loc').addEventListener('click',()=>locate(true));
-function setUnit(u){unit=u;store.set('unit',u);$('uC').setAttribute('aria-pressed',u==='C');$('uF').setAttribute('aria-pressed',u==='F');if(data)render()}
+function setUnit(u){unit=u;store.set('unit',u);$('uC').setAttribute('aria-pressed',u==='C');$('uF').setAttribute('aria-pressed',u==='F');if(data)render();if(savedData)renderSaved()}
 $('uC').onclick=()=>setUnit('C');$('uF').onclick=()=>setUnit('F');
 setUnit(unit);load();
 if(store.get('follow')!==false)locate(false);
