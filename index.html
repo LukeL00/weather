@@ -76,7 +76,7 @@ h2{font-size:20px;margin:24px 0 10px}
   <div id="res" class="results"></div>
   <div id="out"><p class="msg">Loading…</p></div>
   <div class="legend"></div><div class="lg"><span>-10°</span><span>5°</span><span>20°</span><span>35°</span></div>
-  <p class="foot">Data from <a href="https://open-meteo.com/">Open-Meteo</a>. Updates every time you open or search.</p>
+  <p class="foot">Data from <a href="https://open-meteo.com/">Open-Meteo</a>. Follows your location when you tap 📍; search a city to stay on it.</p>
 </div>
 <script>
 {
@@ -143,19 +143,30 @@ async function search(q){
     if(!list.length){$('res').innerHTML='<p class="msg" style="padding:6px 0">No places found.</p>';return}
     $('res').innerHTML=list.map((p,i)=>`<button type="button" data-i="${i}">${esc(p.name)} <small>${esc([p.admin1,p.country].filter(Boolean).join(', '))}</small></button>`).join('');
     $('res').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=list[+b.dataset.i];
-      place={name:p.name,admin:p.admin1||'',country:p.country||'',lat:p.latitude,lon:p.longitude};store.set('place',place);$('res').innerHTML='';$('q').value='';load()};
+      place={name:p.name,admin:p.admin1||'',country:p.country||'',lat:p.latitude,lon:p.longitude};store.set('place',place);store.set('follow',false);$('res').innerHTML='';$('q').value='';load()};
   }catch(e){$('res').innerHTML='<p class="msg" style="padding:6px 0">Search failed. Try again.</p>'}
 }
 
 $('f').addEventListener('submit',e=>{e.preventDefault();search($('q').value)});
-$('loc').addEventListener('click',()=>{
-  if(!navigator.geolocation){$('res').innerHTML='<p class="msg" style="padding:6px 0">Location isn\'t available here.</p>';return}
-  navigator.geolocation.getCurrentPosition(p=>{place={name:'My location',admin:'',country:'',lat:+p.coords.latitude.toFixed(3),lon:+p.coords.longitude.toFixed(3)};store.set('place',place);load()},
-    ()=>{$('res').innerHTML='<p class="msg" style="padding:6px 0">Couldn\'t get your location. Search for a city instead.</p>'});
-});
+async function nameFor(lat,lon){
+  try{const r=await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);const j=await r.json();
+    return {name:j.locality||j.city||'My location',admin:j.principalSubdivision||'',country:j.countryName||''}}catch(e){return {name:'My location',admin:'',country:''}}
+}
+function locate(manual){
+  if(!navigator.geolocation){if(manual)$('res').innerHTML='<p class="msg" style="padding:6px 0">Location isn\'t available here.</p>';return}
+  navigator.geolocation.getCurrentPosition(async p=>{
+    const lat=+p.coords.latitude.toFixed(3),lon=+p.coords.longitude.toFixed(3);
+    place={name:'📍 Here',admin:'',country:'',lat,lon,gps:true};store.set('follow',true);load();
+    const n=await nameFor(lat,lon);place={...n,name:'📍 '+n.name,lat,lon,gps:true};store.set('place',place);if(data)render();
+  },()=>{if(manual)$('res').innerHTML='<p class="msg" style="padding:6px 0">Couldn\'t get your location. Check location permission, or search for a city.</p>'},
+  {enableHighAccuracy:false,timeout:10000,maximumAge:600000});
+}
+$('loc').addEventListener('click',()=>locate(true));
 function setUnit(u){unit=u;store.set('unit',u);$('uC').setAttribute('aria-pressed',u==='C');$('uF').setAttribute('aria-pressed',u==='F');if(data)render()}
 $('uC').onclick=()=>setUnit('C');$('uF').onclick=()=>setUnit('F');
 setUnit(unit);load();
+if(store.get('follow')!==false)locate(false);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&store.get('follow'))locate(false)});
 }
 </script>
 </body>
