@@ -72,7 +72,11 @@ h2{font:700 17px "Red Hat Display",sans-serif;margin:22px 0 10px;color:var(--mut
 .hr .v{font:800 18px "Red Hat Display",sans-serif}
 .hr .p{font-size:12px;color:var(--rain);min-height:1.3em}
 .days{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:2px 14px}
-.day{display:grid;grid-template-columns:3.8em 32px 3.2em 2.4em minmax(0,1fr) 2.4em;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
+.day{display:grid;grid-template-columns:3.8em 32px 3.2em 2.4em minmax(0,1fr) 2.4em 18px;gap:10px;align-items:center;padding:11px 0;border:0;border-top:1px solid var(--line);border-radius:0;width:100%;height:auto;background:transparent;color:var(--ink);text-align:left;font:inherit}
+.day .chev{color:var(--mute);transition:transform .2s}.day.open .chev{transform:rotate(180deg);color:var(--acc)}
+.day:active{transform:none;background:var(--panel2)}
+.dd{padding:4px 0 14px}.ddh{display:flex;align-items:center;gap:12px;margin:4px 0 10px}.ddh .wi{width:52px;height:52px;flex:none}
+.dd .hr{background:var(--panel2)}
 .day:first-child{border-top:0}
 .day .n{font-weight:500}.day .wi{width:30px;height:30px}
 .day .lo{color:var(--mute);text-align:right}.day .hi{font-weight:500}
@@ -96,7 +100,7 @@ h2{font:700 17px "Red Hat Display",sans-serif;margin:22px 0 10px;color:var(--mut
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:var(--ink);color:#0b1433;padding:8px 8px 8px 16px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.4);z-index:6;white-space:nowrap}
 .toast[hidden]{display:none}
 .toast button{height:36px;background:#0b1433;color:var(--acc)}
-@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.day{grid-template-columns:3.2em 28px 2.8em 2.2em minmax(0,1fr) 2.2em;gap:8px}}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.day{grid-template-columns:3em 28px 2.6em 2.2em minmax(0,1fr) 2.2em 16px;gap:7px}}
 @media(prefers-reduced-motion:no-preference){.fade{animation:in .35s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
 @media(prefers-reduced-motion:reduce){.sk,.upd button.spin svg{animation:none}}
 </style>
@@ -169,7 +173,7 @@ async function load(){
   if(!data)skeleton();$('rf').classList.add('spin');
   const u=`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}`+
    `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,is_day`+
-   `&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max`+
+   `&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,sunrise,sunset,uv_index_max`+
    `&timezone=auto&forecast_days=7&wind_speed_unit=mph`;
   try{const r=await fetch(u);if(!r.ok)throw 0;data=await r.json();loadedAt=Date.now();render()}
   catch(e){if(!data)$('out').innerHTML='<p class="msg">Couldn\'t reach the weather service. Check your connection and tap refresh.</p>'}
@@ -191,10 +195,6 @@ function render(){
   const i0=Math.max(0,h.time.findIndex(t=>t>=c.time.slice(0,13)+':00'));
   const hrs=h.time.slice(i0,i0+24).map((t,k)=>{const i=i0+k,p=h.precipitation_probability[i];
     return `<div class="hr${k?'':' now'}"><div class="bar" style="background:${col(h.temperature_2m[i])}"></div><div class="t">${k?esc(t.slice(11,13)):'Now'}</div>${icon(h.weather_code[i],h.is_day[i])}<div class="v">${T(h.temperature_2m[i])}°</div><div class="p">${p>=10?esc(p)+'%':''}</div></div>`}).join('');
-  const lo=Math.min(...d.temperature_2m_min),hi=Math.max(...d.temperature_2m_max),span=Math.max(1,hi-lo);
-  const days=d.time.map((t,i)=>{const n=i?new Date(t+'T12:00').toLocaleDateString('en-GB',{weekday:'short'}):'Today';
-    const a=d.temperature_2m_min[i],b=d.temperature_2m_max[i],l=(a-lo)/span*100,w=Math.max(6,(b-a)/span*100),r=d.precipitation_probability_max[i];
-    return `<div class="day"><span class="n">${esc(n)}</span>${icon(d.weather_code[i])}<span class="rain">${r>=10?esc(r)+'%':''}</span><span class="lo">${T(a)}°</span><div class="track"><div class="fill" style="left:${l}%;width:${w}%;background:linear-gradient(90deg,${col(a)},${col(b)})"></div></div><span class="hi">${T(b)}°</span></div>`}).join('');
   const [ok,ot]=outlook(h,i0,c.weather_code),sub=[place.admin,place.country].filter(Boolean).join(', '),sv=isSaved(place);
   $('out').innerHTML=`<div class="fade">
   <div class="ph"><h1 class="place">${place.gps?'<svg width="20" height="20" viewBox="0 0 24 24" fill="#f7e463" style="display:inline;vertical-align:-1px;margin-right:6px"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>':''}${esc(place.name)}</h1>
@@ -213,9 +213,41 @@ function render(){
     <div class="stat"><b>${Math.round(d.uv_index_max[0])}</b><span>UV index ${d.uv_index_max[0]<3?'· low':d.uv_index_max[0]<6?'· moderate':'· high'}</span></div>
   </div>
   <h2>Next 24 hours</h2><div class="hours">${hrs}</div>
-  <h2>7 days</h2><div class="days">${days}</div></div>`;
+  <h2>7 days</h2><p class="sub" style="margin:-6px 0 10px">Tap a day for hour-by-hour detail.</p><div class="days" id="days"></div></div>`;
   $('sv').onclick=()=>{toggleSave(place);render()};
+  renderDays();
 }
+
+let openDay=-1;
+function hourChip(h,i,label,now){const p=h.precipitation_probability[i];
+  return `<div class="hr${now?' now':''}"><div class="bar" style="background:${col(h.temperature_2m[i])}"></div><div class="t">${esc(label)}</div>${icon(h.weather_code[i],h.is_day[i])}<div class="v">${T(h.temperature_2m[i])}°</div><div class="p">${p>=10?esc(p)+'%':''}</div></div>`}
+function dayDetail(i){
+  const h=data.hourly,d=data.daily,date=d.time[i];
+  const nowH=data.current.time.slice(0,13);
+  const idx=h.time.map((t,k)=>k).filter(k=>h.time[k].startsWith(date)&&(i>0||h.time[k].slice(0,13)>=nowH));
+  const chips=idx.map((k,j)=>hourChip(h,k,i===0&&j===0?'Now':h.time[k].slice(11,13),i===0&&j===0)).join('');
+  const wet=idx.filter(k=>h.precipitation_probability[k]>=50).map(k=>h.time[k].slice(11,13));
+  const when=wet.length?`Rain most likely ${wet.length>=idx.length-1?'all day':'from '+wet[0]+':00 to '+(+wet[wet.length-1]+1)+':00'}`:'No rain expected';
+  const uv=d.uv_index_max[i],mm=d.precipitation_sum[i];
+  return `<div class="dd fade">
+    <div class="ddh">${icon(d.weather_code[i])}<div><div class="desc">${esc(NAMES[d.weather_code[i]]||'')}</div><div class="hl">H ${T(d.temperature_2m_max[i])}° · L ${T(d.temperature_2m_min[i])}° · ${esc(when)}</div></div></div>
+    <div class="hours">${chips}</div>
+    <div class="stats" style="margin-top:10px">
+      <div class="stat"><b>${d.precipitation_probability_max[i]}%${mm>=0.1?' · '+mm.toFixed(1)+' mm':''}</b><span>Rain chance${mm>=0.1?' · total':''}</span></div>
+      <div class="stat"><b>${Math.round(d.wind_speed_10m_max[i])} mph ${comp(d.wind_direction_10m_dominant[i])}</b><span>Wind · gusts ${Math.round(d.wind_gusts_10m_max[i])}</span></div>
+      <div class="stat"><b>${esc(d.sunrise[i].slice(11))} – ${esc(d.sunset[i].slice(11))}</b><span>Sunrise – sunset</span></div>
+      <div class="stat"><b>${Math.round(uv)}</b><span>UV index ${uv<3?'· low':uv<6?'· moderate':'· high'}</span></div>
+    </div></div>`;
+}
+function renderDays(){
+  const d=data.daily,lo=Math.min(...d.temperature_2m_min),hi=Math.max(...d.temperature_2m_max),span=Math.max(1,hi-lo);
+  $('days').innerHTML=d.time.map((t,i)=>{const n=i?new Date(t+'T12:00').toLocaleDateString('en-GB',{weekday:'short'}):'Today';
+    const a=d.temperature_2m_min[i],b=d.temperature_2m_max[i],l=(a-lo)/span*100,w=Math.max(6,(b-a)/span*100),r=d.precipitation_probability_max[i],o=i===openDay;
+    return `<button type="button" class="day${o?' open':''}" data-d="${i}" aria-expanded="${o}"><span class="n">${esc(n)}</span>${icon(d.weather_code[i])}<span class="rain">${r>=10?esc(r)+'%':''}</span><span class="lo">${T(a)}°</span><div class="track"><div class="fill" style="left:${l}%;width:${w}%;background:linear-gradient(90deg,${col(a)},${col(b)})"></div></div><span class="hi">${T(b)}°</span><svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>${o?dayDetail(i):''}`}).join('');
+  const hs=document.querySelector('.dd .hours');if(hs&&openDay>0){const c=hs.children[7];if(c)hs.scrollLeft=c.offsetLeft-hs.offsetLeft}
+}
+document.addEventListener('click',e=>{const b=e.target.closest('.day[data-d]');if(!b)return;const i=+b.dataset.d;openDay=openDay===i?-1:i;renderDays();
+  if(openDay>=0){const el=document.querySelector(`.day[data-d="${i}"]`);if(el&&el.getBoundingClientRect().top<60)el.scrollIntoView({block:'start'})}});
 
 /* ---- search & location ---- */
 async function search(q){
@@ -224,7 +256,7 @@ async function search(q){
     if(!list.length){$('res').innerHTML='<p class="msg" style="padding:6px 0">No places found.</p>';return}
     $('res').innerHTML=list.map((p,i)=>`<button type="button" data-i="${i}">${esc(p.name)} <small>${esc([p.admin1,p.country].filter(Boolean).join(', '))}</small></button>`).join('');
     $('res').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=list[+b.dataset.i];
-      place={name:p.name,admin:p.admin1||'',country:p.country||'',lat:p.latitude,lon:p.longitude};store.set('place',place);store.set('follow',false);$('res').innerHTML='';$('q').value='';$('q').blur();data=null;load()};
+      place={name:p.name,admin:p.admin1||'',country:p.country||'',lat:p.latitude,lon:p.longitude};store.set('place',place);store.set('follow',false);$('res').innerHTML='';$('q').value='';$('q').blur();data=null;openDay=-1;load()};
   }catch(e){$('res').innerHTML='<p class="msg" style="padding:6px 0">Search failed. Try again.</p>'}
 }
 async function nameFor(lat,lon){try{const j=await(await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`)).json();return{name:j.locality||j.city||'My location',admin:j.principalSubdivision||'',country:j.countryName||''}}catch(e){return{name:'My location',admin:'',country:''}}}
@@ -232,7 +264,7 @@ function locate(manual){
   if(!navigator.geolocation){if(manual)$('res').innerHTML='<p class="msg" style="padding:6px 0">Location isn\'t available here.</p>';return}
   navigator.geolocation.getCurrentPosition(async p=>{
     const lat=+p.coords.latitude.toFixed(3),lon=+p.coords.longitude.toFixed(3),moved=!place.gps||Math.abs(place.lat-lat)+Math.abs(place.lon-lon)>.02;
-    store.set('follow',true);if(moved){place={name:'Here',admin:'',country:'',lat,lon,gps:true};data=null;load();const n=await nameFor(lat,lon);place={...n,lat,lon,gps:true};store.set('place',place);if(data)render()}
+    store.set('follow',true);if(moved){place={name:'Here',admin:'',country:'',lat,lon,gps:true};data=null;openDay=-1;load();const n=await nameFor(lat,lon);place={...n,lat,lon,gps:true};store.set('place',place);if(data)render()}
     else if(manual||Date.now()-loadedAt>6e5)load();
   },()=>{if(manual)$('res').innerHTML='<p class="msg" style="padding:6px 0">Couldn\'t get your location. Check location permission, or search for a city.</p>'},{timeout:10000,maximumAge:600000});
 }
@@ -267,7 +299,7 @@ $('saved').addEventListener('click',e=>{
   if(x){const i=+x.dataset.x;lastRemoved={i,p:saved[i],d:savedData&&savedData[i]};saved.splice(i,1);savedData&&savedData.splice(i,1);store.set('saved',saved);renderSaved();
     $('tm').textContent=`Removed ${lastRemoved.p.name}`;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').hidden=true;lastRemoved=null},6000);return}
   const c=e.target.closest('.card');if(!c)return;
-  place={...saved[+c.dataset.i]};store.set('place',place);store.set('follow',false);showTab('F');data=null;load();
+  place={...saved[+c.dataset.i]};store.set('place',place);store.set('follow',false);showTab('F');data=null;openDay=-1;load();
 });
 $('saved').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('card'))e.target.click()});
 $('undo').onclick=()=>{if(!lastRemoved)return;const{i,p,d}=lastRemoved;saved.splice(i,0,p);if(savedData)savedData.splice(i,0,d);store.set('saved',saved);lastRemoved=null;$('toast').hidden=true;d?renderSaved():(savedData=null,loadSaved())};
